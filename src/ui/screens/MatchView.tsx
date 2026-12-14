@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { simulateMatch, type MatchResult, type Occasion } from '../../engine/match';
+import { simulateMatch, type Frame, type MatchResult, type Occasion } from '../../engine/match';
+import { HeroPortrait } from '../heroUi';
 import type { Side } from '../../engine/types';
 import type { Setup } from '../App';
 import { fmtClock, k } from '../common';
@@ -17,6 +18,7 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
   const [t, setT] = useState(0);
   const [names, setNames] = useState(true);
   const [hl, setHl] = useState<number | null>(null);
+  const [tab, setTab] = useState<'board' | 'nw'>('board');
   const tRef = useRef(0);
   const last = result.frames.length - 1;
   const labels: HeroLabel[] = useMemo(() => [...setup.dawn.heroes.map((h, i) => ({ pos: i + 1, name: h.name, side: 'dawn' as Side })), ...setup.dusk.heroes.map((h, i) => ({ pos: i + 1, name: h.name, side: 'dusk' as Side }))], [setup]);
@@ -78,7 +80,7 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
             <canvas ref={canvas} className="map" />
             <div className="row" style={{ marginTop: 6 }}>
               <label className="small"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Hero names</label>
-              <span className="note">Squares are towers, triangles barracks, B is the Behemoth, yellow dots are wards. Small dots on each lane show where the creep waves meet.</span>
+              <span className="note">Squares are towers, triangles barracks, B is the Behemoth, yellow dots are wards, ringed dots are neutral camps. Small dots on the lanes are creep waves.</span>
             </div>
           </div>
           <div>
@@ -89,7 +91,12 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
                 <button className="btn primary" style={{ marginTop: 8 }} onClick={() => onFinish(result)}>Result & stats</button>
               </div>
             )}
-            {(['dawn', 'dusk'] as Side[]).map((s, si) => (
+            <div className="row" style={{ marginBottom: 10 }}>
+              <button className={`btn small ${tab === 'board' ? 'on' : ''}`} onClick={() => setTab('board')}>Scoreboard</button>
+              <button className={`btn small ${tab === 'nw' ? 'on' : ''}`} onClick={() => setTab('nw')}>Net worth & last hits</button>
+            </div>
+            {tab === 'nw' && <NetWorthPanel frame={frame} setup={setup} hl={hl} setHl={setHl} />}
+            {tab === 'board' && (['dawn', 'dusk'] as Side[]).map((s, si) => (
               <div className="panel" key={s}>
                 <h2 style={{ color: SIDE_COLOR[s] }}>{team(s).name}</h2>
                 <table>
@@ -120,5 +127,33 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
         </div>
       </div>
     </>
+  );
+}
+
+function NetWorthPanel({ frame, setup, hl, setHl }: { frame: Frame; setup: Setup; hl: number | null; setHl: (i: number | null) => void }) {
+  const rows = Array.from({ length: 10 }, (_, idx) => {
+    const side: Side = idx < 5 ? 'dawn' : 'dusk';
+    const i = idx % 5;
+    return { idx, side, hero: setup[side].heroes[i], player: setup[side].players[i], nw: frame.hnw[idx], lh: frame.lh?.[idx] ?? 0, dn: frame.dn?.[idx] ?? 0 };
+  }).sort((a, b) => b.nw - a.nw);
+  const max = Math.max(1, ...rows.map((r) => r.nw));
+  return (
+    <div className="panel">
+      <table className="nw-table">
+        <thead><tr><th>Hero</th><th>LH / DN</th><th style={{ width: '45%' }}>Net worth</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.idx} className={`click ${hl === r.idx ? 'sel' : ''}`} onMouseEnter={() => setHl(r.idx)} onMouseLeave={() => setHl(null)} style={{ opacity: frame.alive[r.idx] ? 1 : 0.5 }}>
+              <td><div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}><HeroPortrait hero={r.hero} size={26} /><span><strong>{r.hero.name}</strong><br /><span className="muted small">{r.player.tag} · lvl {frame.lvl[r.idx]}</span></span></div></td>
+              <td>{r.lh} / {r.dn}</td>
+              <td>
+                <div style={{ fontWeight: 700, color: '#f3d36b' }}>{r.nw.toLocaleString()}</div>
+                <div className="bar" style={{ width: '100%' }}><div style={{ width: `${(r.nw / max) * 100}%`, background: SIDE_COLOR[r.side] }} /></div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

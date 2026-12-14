@@ -21,14 +21,17 @@ export function drawStaticMap(size: number): HTMLCanvasElement {
   const grad = g.createLinearGradient(0, size, size, 0);
   grad.addColorStop(0, 'rgba(40,70,52,0.55)'); grad.addColorStop(0.5, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(70,40,40,0.5)');
   g.fillStyle = grad; g.fillRect(0, 0, size, size);
-  // Jungle: seeded clumps of trees, avoiding lanes, river and bases.
+  // Jungle: a few soft, low-contrast tree groves only, to keep the map clean and readable.
   const rng = new Rng(42);
-  for (let i = 0; i < 900; i++) {
-    const p = { x: rng.range(20, 980), y: rng.range(20, 980) };
-    if (nearLane(p, 34) || riverDistance(p) < 40 || Math.hypot(p.x - 100, p.y - 900) < 190 || Math.hypot(p.x - 900, p.y - 100) < 190) continue;
+  let groves = 0;
+  for (let i = 0; i < 400 && groves < 14; i++) {
+    const p = { x: rng.range(60, 940), y: rng.range(60, 940) };
+    if (nearLane(p, 70) || riverDistance(p) < 75 || Math.hypot(p.x - 100, p.y - 900) < 230 || Math.hypot(p.x - 900, p.y - 100) < 230) continue;
+    if (CAMPS.some((c) => Math.hypot(c.pos.x - p.x, c.pos.y - p.y) < 45)) continue;
+    groves++;
     const dusk = p.x - p.y > 0;
-    g.fillStyle = dusk ? `rgba(${70 + rng.int(0, 30)},${38 + rng.int(0, 15)},${40 + rng.int(0, 15)},0.85)` : `rgba(${30 + rng.int(0, 15)},${70 + rng.int(0, 30)},${44 + rng.int(0, 15)},0.85)`;
-    g.beginPath(); g.arc(p.x * s, p.y * s, rng.range(5, 11) * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = dusk ? 'rgba(90,50,52,0.35)' : 'rgba(44,92,60,0.35)';
+    for (let j = 0; j < 3; j++) { g.beginPath(); g.arc((p.x + rng.range(-16, 16)) * s, (p.y + rng.range(-16, 16)) * s, rng.range(14, 22) * s, 0, Math.PI * 2); g.fill(); }
   }
   // River
   g.strokeStyle = '#1f4a63'; g.lineWidth = 46 * s; g.lineCap = 'round'; g.lineJoin = 'round';
@@ -50,7 +53,14 @@ export function drawStaticMap(size: number): HTMLCanvasElement {
     g.beginPath(); g.arc(f.x * s, f.y * s, 26 * s, 0, Math.PI * 2); g.fill();
   }
   // Camps, runes, shrines, pits
-  for (const camp of CAMPS) { g.fillStyle = 'rgba(220,210,170,0.35)'; g.beginPath(); g.arc(camp.pos.x * s, camp.pos.y * s, (camp.kind === 'ancient' ? 6 : 4) * s, 0, Math.PI * 2); g.fill(); }
+  for (const camp of CAMPS) {
+    const big = camp.kind === 'ancient';
+    const r = (big ? 9 : 7) * s;
+    g.fillStyle = 'rgba(12,16,20,0.55)'; g.strokeStyle = big ? 'rgba(230,200,120,0.7)' : 'rgba(220,210,170,0.55)'; g.lineWidth = 1.5 * s;
+    g.beginPath(); g.arc(camp.pos.x * s, camp.pos.y * s, r, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = big ? 'rgba(230,200,120,0.8)' : 'rgba(220,210,170,0.6)';
+    g.beginPath(); g.arc(camp.pos.x * s, camp.pos.y * s, r * 0.35, 0, Math.PI * 2); g.fill();
+  }
   for (const r of POWER_RUNES) { g.strokeStyle = 'rgba(140,200,255,0.6)'; g.lineWidth = 2 * s; g.beginPath(); g.arc(r.x * s, r.y * s, 7 * s, 0, Math.PI * 2); g.stroke(); }
   for (const side of ['dawn', 'dusk'] as Side[]) {
     const w = WISDOM_SHRINE[side]; g.fillStyle = 'rgba(180,140,255,0.5)'; g.fillRect((w.x - 6) * s, (w.y - 6) * s, 12 * s, 12 * s);
@@ -80,43 +90,59 @@ export function drawFrame(g: CanvasRenderingContext2D, bg: HTMLCanvasElement, a:
   const size = g.canvas.width;
   const s = size / 1000;
   g.drawImage(bg, 0, 0, size, size);
-  // Creep fronts
+  // Creep waves: the two waves meeting at each lane's front, plus fresh waves (every 30s)
+  // walking up from each base until they join the fight at the front.
+  const T = a.t + f;
+  const creep = (lane: typeof LANES[number], t: number, side: Side, n: number) => {
+    for (let k = 0; k < n; k++) {
+      const p = lanePoint(lane, t + (side === 'dawn' ? -1 : 1) * k * 0.009);
+      const off = (k % 2 ? 1 : -1) * 4;
+      g.fillStyle = side === 'dawn' ? 'rgba(120,230,170,0.95)' : 'rgba(250,140,110,0.95)';
+      g.beginPath(); g.arc(p.x * s + off * s, p.y * s - off * s, 3.4 * s, 0, Math.PI * 2); g.fill();
+    }
+  };
   a.lanes.forEach((front, i) => {
     const lane = LANES[i];
     const ft = front + ((b.lanes[i] ?? front) - front) * f;
-    const p = lanePoint(lane, ft);
-    g.fillStyle = 'rgba(63,196,138,0.9)'; const p1 = lanePoint(lane, ft - 0.012);
-    g.beginPath(); g.arc(p1.x * s, p1.y * s, 3 * s, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(224,96,63,0.9)'; const p2 = lanePoint(lane, ft + 0.012);
-    g.beginPath(); g.arc(p2.x * s, p2.y * s, 3 * s, 0, Math.PI * 2); g.fill();
-    void p;
+    creep(lane, ft - 0.012, 'dawn', 3);
+    creep(lane, ft + 0.012, 'dusk', 3);
+    if (T < 0) return;
+    for (const side of ['dawn', 'dusk'] as Side[]) {
+      for (let w = Math.floor(T / 30); w >= 0; w--) {
+        const age = T - w * 30;
+        const start = side === 'dawn' ? 0.04 : 0.96;
+        const pos = side === 'dawn' ? start + age * 0.011 : start - age * 0.011;
+        if (side === 'dawn' ? pos >= ft - 0.03 : pos <= ft + 0.03) break;
+        creep(lane, pos, side, 4);
+      }
+    }
   });
   // Structures
   TOWERS.forEach((t, i) => {
     const alive = (a.towers & (1 << i)) !== 0;
     g.fillStyle = alive ? SIDE_COLOR[t.side] : 'rgba(120,120,120,0.35)';
     g.strokeStyle = '#0a0f14'; g.lineWidth = 1.5 * s;
-    const r = (t.tier === 4 ? 8 : 7) * s;
+    const r = (t.tier === 4 ? 12 : 10.5) * s;
     g.beginPath(); g.rect(t.pos.x * s - r, t.pos.y * s - r, r * 2, r * 2); g.fill(); g.stroke();
   });
   BARRACKS.forEach((r, i) => {
     const alive = (a.rax & (1 << i)) !== 0;
     g.fillStyle = alive ? SIDE_COLOR[r.side] : 'rgba(120,120,120,0.35)';
-    g.beginPath(); g.moveTo(r.pos.x * s, (r.pos.y - 8) * s); g.lineTo((r.pos.x + 7) * s, (r.pos.y + 6) * s); g.lineTo((r.pos.x - 7) * s, (r.pos.y + 6) * s); g.closePath(); g.fill();
+    g.strokeStyle = '#0a0f14'; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(r.pos.x * s, (r.pos.y - 12) * s); g.lineTo((r.pos.x + 11) * s, (r.pos.y + 9) * s); g.lineTo((r.pos.x - 11) * s, (r.pos.y + 9) * s); g.closePath(); g.fill(); g.stroke();
   });
   for (const side of ['dawn', 'dusk'] as Side[]) {
     const o = OBELISK[side];
     g.fillStyle = SIDE_COLOR[side]; g.strokeStyle = '#0a0f14'; g.lineWidth = 2 * s;
-    g.beginPath(); g.moveTo(o.x * s, (o.y - 18) * s); g.lineTo((o.x + 8) * s, (o.y + 12) * s); g.lineTo((o.x - 8) * s, (o.y + 12) * s); g.closePath(); g.fill(); g.stroke();
+    g.beginPath(); g.moveTo(o.x * s, (o.y - 28) * s); g.lineTo((o.x + 13) * s, (o.y + 18) * s); g.lineTo((o.x - 13) * s, (o.y + 18) * s); g.closePath(); g.fill(); g.stroke();
   }
   // Behemoth
   const pit = Math.floor(a.t / 300) % 2 === 0 ? BEHEMOTH_PITS[0] : BEHEMOTH_PITS[1];
-  if (a.behemothAlive) { g.fillStyle = '#c9a227'; g.beginPath(); g.arc(pit.x * s, pit.y * s, 9 * s, 0, Math.PI * 2); g.fill(); g.fillStyle = '#0a0f14'; g.font = `bold ${10 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', pit.x * s, pit.y * s + 0.5); }
+  if (a.behemothAlive) { g.fillStyle = '#c9a227'; g.strokeStyle = '#0a0f14'; g.lineWidth = 2 * s; g.beginPath(); g.arc(pit.x * s, pit.y * s, 15 * s, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#0a0f14'; g.font = `bold ${16 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', pit.x * s, pit.y * s + 0.5); }
   // Wards
   for (const w of a.wards) {
     g.fillStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.08)' : 'rgba(224,96,63,0.08)';
     g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f3e27a'; g.beginPath(); g.arc(w.x * s, w.y * s, 2.5 * s, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#f3e27a'; g.strokeStyle = '#0a0f14'; g.lineWidth = 1.2 * s; g.beginPath(); g.arc(w.x * s, w.y * s, 4.5 * s, 0, Math.PI * 2); g.fill(); g.stroke();
   }
   // Fights
   for (const ft of a.fights) {
@@ -128,17 +154,20 @@ export function drawFrame(g: CanvasRenderingContext2D, bg: HTMLCanvasElement, a:
   for (let i = 0; i < a.x.length; i++) {
     if (!a.alive[i]) continue;
     const bx = b.alive[i] ? b.x[i] : a.x[i], by = b.alive[i] ? b.y[i] : a.y[i];
-    const x = (a.x[i] + (bx - a.x[i]) * f) * s, y = (a.y[i] + (by - a.y[i]) * f) * s;
+    // Heroes holding a spot (laning, farming) shuffle around it like they would last-hitting.
+    const still = Math.hypot(bx - a.x[i], by - a.y[i]) < 1.5;
+    const wob = still ? 6 : 0;
+    const x = (a.x[i] + (bx - a.x[i]) * f + wob * Math.sin(T * 0.9 + i * 1.7)) * s, y = (a.y[i] + (by - a.y[i]) * f + wob * Math.cos(T * 0.7 + i * 2.3)) * s;
     const lab = labels[i];
-    const r = 10.5 * s;
+    const r = 17 * s;
     if (a.heartstone === i) { g.strokeStyle = '#ffd34d'; g.lineWidth = 3 * s; g.beginPath(); g.arc(x, y, r + 4 * s, 0, Math.PI * 2); g.stroke(); }
     g.globalAlpha = a.smoked[i] ? 0.45 : 1;
     g.fillStyle = SIDE_COLOR[lab.side];
     g.strokeStyle = highlight === i ? '#ffffff' : '#0a0f14'; g.lineWidth = (highlight === i ? 3 : 2) * s;
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); g.stroke();
-    g.fillStyle = '#0a0f14'; g.font = `bold ${12 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(lab.pos), x, y + 0.5);
-    if (showNames) { g.fillStyle = 'rgba(230,236,245,0.9)'; g.font = `${9.5 * s}px sans-serif`; g.fillText(lab.name, x, y + r + 8 * s); }
+    g.fillStyle = '#0a0f14'; g.font = `bold ${19 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(String(lab.pos), x, y + 1);
+    if (showNames) { g.font = `600 ${13 * s}px sans-serif`; g.lineWidth = 3 * s; g.strokeStyle = 'rgba(8,12,18,0.85)'; g.strokeText(lab.name, x, y + r + 10 * s); g.fillStyle = '#eef2f8'; g.fillText(lab.name, x, y + r + 10 * s); }
     g.globalAlpha = 1;
   }
 }

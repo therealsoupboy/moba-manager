@@ -35,7 +35,8 @@ export const TUNING = {
   // Structures
   pushBase: 6,
   pushLevel: 0.3,
-  planShove: 0.006,
+  planShove: 0.005,
+  backdoor: 0.45,
   earlyPush: 0.8,
   pushNw: 4000,
 

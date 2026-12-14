@@ -45,6 +45,8 @@ export interface Frame {
   smoked: boolean[];
   lvl: number[];
   hnw: number[];
+  lh: number[];       // last hits per hero
+  dn: number[];       // denies per hero
 }
 
 export type EventType =
@@ -362,19 +364,19 @@ class MatchSim {
       const lhSkill = 1 + K.lhWeight * (0.6 * af(h.player.attrs.lastHitting) + 0.4 * h.laneSkill);
       farming = farmCurve * posFarm * laneMult * share * lhSkill * (1 + K.formFarm * h.form) * h.prof.farm ** 0.5;
       xp += (xpCurve * K.posXp[h.pos - 1] * clamp(1 + 0.22 * dom, 0.7, 1.25)) / 60;
-      if (h.pos <= 3) h.stats.lastHits += (farming / 60) / K.goldPerCreep;
-      if (h.pos <= 3 && m < 12) h.stats.denies += (0.12 * (1 + af(h.player.attrs.lastHitting)) * clamp(1 + dom, 0.3, 1.7)) / 60;
+      h.stats.lastHits += (farming / 60) / K.goldPerCreep * (h.pos >= 4 ? 0.4 : 1);
+      if (h.pos <= 3 && m < 12) h.stats.denies += (0.9 * (1 + af(h.player.attrs.lastHitting)) * clamp(1 + dom, 0.3, 1.7)) / 60;
     } else if (arrived && (h.task === 'jungle' || h.task === 'stack')) {
       const enemyJungle = halfOf(h) !== h.side;
       farming = farmCurve * posFarm * skill * h.prof.farm * K.jungleEff * (enemyJungle ? 1.1 : 1);
       if (h.task === 'stack') farming *= 0.5;
       xp += (xpCurve * K.posXp[h.pos - 1] * 0.85) / 60;
-      if (h.pos <= 3) h.stats.lastHits += (farming / 60) / K.goldPerCreep;
+      h.stats.lastHits += (farming / 60) / K.goldPerCreep * (h.pos >= 4 ? 0.4 : 1);
     } else if (h.task === 'plan' || h.task === 'roam' || h.task === 'ward' || h.task === 'rune') {
       // moving with the team still picks up some waves and camps on the way
       farming = farmCurve * posFarm * (m >= 25 ? K.planFarmLate : K.planFarm) * skill;
       xp += (xpCurve * K.posXp[h.pos - 1] * (m >= 25 ? 0.75 : 0.5)) / 60;
-      if (h.pos <= 3) h.stats.lastHits += (farming / 60) / K.goldPerCreep;
+      h.stats.lastHits += (farming / 60) / K.goldPerCreep * (h.pos >= 4 ? 0.4 : 1);
     }
     // Territory: the team ahead controls more of the map's gold (movement model, territory).
     farming *= clamp(1 + K.territory * clamp((m - 8) / 10, 0, 1) * this.nwGapShare(h.side), 0.6, 1.35);
@@ -985,7 +987,8 @@ class MatchSim {
         const L = this.lanes[lane];
         L.front += clamp(tw.def.t - L.front, -K.planShove, K.planShove);
       }
-      const creeps = lane === 'base' ? 0.7 : Math.abs(this.lanes[lane].front - tw.def.t) < 0.06 ? 1 : 0.6;
+      // Without a friendly wave at the tower it takes far less damage (backdoor protection).
+      const creeps = lane === 'base' ? 0.7 : Math.abs(this.lanes[lane].front - tw.def.t) < 0.06 ? 1 : K.backdoor;
       // Tower shots wear attackers down.
       for (const h of near) h.hp -= 0.0022 * (tw.def.tier >= 3 ? 1.4 : 1) * (creeps < 1 ? 1.4 : 1);
       this.damageTower(tw, dps * creeps, near);
@@ -1585,6 +1588,8 @@ class MatchSim {
       smoked: this.heroes.map((h) => h.smokedUntil > this.t),
       lvl: this.heroes.map((h) => h.level),
       hnw: this.heroes.map((h) => Math.round(h.nw)),
+      lh: this.heroes.map((h) => Math.floor(h.stats.lastHits)),
+      dn: this.heroes.map((h) => Math.floor(h.stats.denies)),
     });
   }
 
