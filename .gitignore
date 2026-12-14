@@ -1,0 +1,6 @@
+node_modules
+dist
+*.log
+# Private design inputs (name mapping + hero sheet). Kept out of the public repo.
+tools/hero-names.json
+tools/hero-sheet.md
