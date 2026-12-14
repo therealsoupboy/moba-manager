@@ -127,9 +127,8 @@ export function drawFrame(g: CanvasRenderingContext2D, bg: HTMLCanvasElement, a:
   if (a.behemothAlive) { g.fillStyle = '#c9a227'; g.strokeStyle = '#0a0f14'; g.lineWidth = 2 * s; g.beginPath(); g.arc(pit.x * s, pit.y * s, 15 * s, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#0a0f14'; g.font = `bold ${16 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', pit.x * s, pit.y * s + 0.5); }
   // Wards
   for (const w of a.wards) {
-    // Ward vision: a faint dashed ring rather than a filled disc, to keep the map clean.
-    g.strokeStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.28)' : 'rgba(224,96,63,0.28)'; g.lineWidth = 1 * s; g.setLineDash([4 * s, 5 * s]);
-    g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
+    g.fillStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.08)' : 'rgba(224,96,63,0.08)';
+    g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.fill();
     g.fillStyle = '#f3e27a'; g.strokeStyle = '#0a0f14'; g.lineWidth = 1.2 * s; g.beginPath(); g.arc(w.x * s, w.y * s, 4.5 * s, 0, Math.PI * 2); g.fill(); g.stroke();
   }
   // Fights
