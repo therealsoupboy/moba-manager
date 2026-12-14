@@ -69,7 +69,7 @@ tr.sel td { background: var(--accent-soft); }
 .slot .pos { font-size: 11px; color: var(--muted); }
 .select { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
 input.search { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; width: 220px; }
-.hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.hero-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
 .hero-card { border: 1px solid var(--line); border-radius: 6px; padding: 6px 7px; background: var(--panel-2); text-align: left; font-size: 12px; min-height: 48px; }
 .hero-card:hover:not(:disabled) { border-color: #4a5f7d; }
 .hero-card.taken { opacity: 0.25; }
@@ -105,3 +105,4 @@ canvas.map { width: 100%; max-width: 760px; aspect-ratio: 1; border-radius: 10px
 .coach-pick { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 6px; background: var(--panel-2); }
 .coach-pick.top { border-color: var(--mid); }
 .good { color: var(--good); font-size: 12px; }
+.hero-card .meta { display: block; margin-top: 1px; }

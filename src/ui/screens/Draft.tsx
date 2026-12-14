@@ -6,8 +6,10 @@ import { PLAYSTYLE_BY_ID } from '../../data/strategies';
 import { Rng } from '../../engine/rng';
 import type { HeroDef, Pos, Side, Strategy } from '../../engine/types';
 import type { GameState, Setup } from '../App';
-import { comfortLabel } from '../common';
-import { HeroDetail, HeroPortrait, TraitTags } from '../heroUi';
+import { comfortLabel, SCALING_NAMES } from '../common';
+
+const SHORT_ROLE: Record<string, string> = { Carry: 'Carry', Mid: 'Mid', Offlane: 'Off', 'Soft support': 'Sup 4', 'Hard support': 'Sup 5' };
+import { HeroDetail, HeroPortrait, roleWords, TraitTags } from '../heroUi';
 import { StrategyEditor } from './Strategies';
 
 interface Props { gs: GameState; setup: Setup; update: (p: Partial<GameState>) => void; onDone: (s: Setup) => void; onCancel: () => void; }
@@ -148,7 +150,10 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
                         <button key={h.id} disabled={isTaken} className={`hero-card ${isTaken ? 'taken' : ''} ${myTurn && suggestIds.has(h.id) ? 'suggest' : ''}`}
                           onClick={() => setViewing(h.id)}>
                           <HeroPortrait hero={h} size={30} />
-                          <span className="hc-name">{h.name}</span>
+                          <span>
+                            <span className="hc-name">{h.name}</span>
+                            <span className="meta" title="Best roles and when the hero peaks">{roleWords(h).main.map((r) => SHORT_ROLE[r]).join(' / ') || 'Flex'} · {SCALING_NAMES[h.scaling]} peak</span>
+                          </span>
                         </button>
                       );
                     })}
