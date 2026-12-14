@@ -179,7 +179,7 @@ class MatchSim {
       const draft = evaluateDraft(lineup.heroes, lineup.strategy.playstyle);
       return {
         side, lineup, strategy: lineup.strategy, draft, heroes: [], plan: null, nextPlanCheck: 30,
-        kills: 0, obsStock: 2, obsNextAt: 135, smokesUsed: 0, lastFightWonAt: -999, lastFightLostAt: -999,
+        kills: 0, obsStock: K.obsStart, obsNextAt: K.obsRestock, smokesUsed: 0, lastFightWonAt: -999, lastFightLostAt: -999,
         edge: {}, teamMult: 1, leadership: 0, chemistry: 0, nwHistory: [], ggChecks: 0, warHornUntil: 0,
         stats: { kills: 0, towers: 0, barracks: 0, behemoths: 0, shardkeepers: 0, smokes: 0, netWorth: 0, xp: 0, fightsWon: 0, fightsLost: 0, laneResults: { top: '', mid: '', bot: '' } },
       };
@@ -427,7 +427,7 @@ class MatchSim {
       return;
     }
     // Supports keep observers on the map when stock is up (O16/5.11).
-    if (h.pos >= 4 && tm.obsStock >= 1 && this.rng.chance((h.pos === 5 ? 0.45 : 0.25) * (tm.obsStock >= 2 ? 1.7 : 1))) { this.wardTask(h, m >= 12 && this.rng.chance(0.5)); return; }
+    if (h.pos >= 4 && tm.obsStock >= 1 && this.rng.chance((h.pos === 5 ? 0.7 : 0.45) * (tm.obsStock >= 2 ? 1.6 : 1))) { this.wardTask(h, m >= 12 && this.rng.chance(0.5)); return; }
     const phase = this.phaseOf(m);
     const shares = this.zoneShares(h, phase, m);
     const zones = Object.keys(shares);
@@ -1523,7 +1523,9 @@ class MatchSim {
     const t = this.t;
     for (const s of ['dawn', 'dusk'] as Side[]) {
       const tm = this.teams[s];
-      if (t >= tm.obsNextAt) { tm.obsStock = Math.min(4, tm.obsStock + 1); tm.obsNextAt = t + K.obsRestock; }
+      // Shop stock: start with 2, +1 every 135 s, max 4 (the timer only runs while below max).
+      if (tm.obsStock >= K.obsMax) tm.obsNextAt = t + K.obsRestock;
+      else if (t >= tm.obsNextAt) { tm.obsStock++; tm.obsNextAt = t + K.obsRestock; }
     }
     // Place wards when a support arrives at a ward spot.
     for (const h of this.heroes) {
@@ -1532,7 +1534,7 @@ class MatchSim {
       if (tm.obsStock > 0) {
         tm.obsStock--;
         const q = af(h.player.attrs.vision);
-        this.wards.push({ side: h.side, x: h.x, y: h.y, until: t + 360 - (q < 0 ? 60 * -q : 0), deep: !!(h as any).wardDeep });
+        this.wards.push({ side: h.side, x: h.x, y: h.y, until: t + K.obsDuration, deep: !!(h as any).wardDeep });
         h.stats.obsPlaced++;
       }
       h.stats.sentriesPlaced += this.rng.chance(0.7 + 0.2 * af(h.player.attrs.vision)) ? 1 : 0;
@@ -1547,7 +1549,7 @@ class MatchSim {
         if (!hunters.length) continue;
         const best = hunters.reduce((a, b) => (af(b.player.attrs.vision) * (b.pos >= 4 ? 1.3 : 0.6) > af(a.player.attrs.vision) * (a.pos >= 4 ? 1.3 : 0.6) ? b : a));
         const p = (best.pos >= 4 ? 0.3 : 0.1) * (1 + 0.6 * af(best.player.attrs.vision)) * (w.deep ? 1.4 : 1);
-        if (this.rng.chance(p)) { this.wards = this.wards.filter((x) => x !== w); best.stats.wardsKilled++; this.gain(best, 50, 25); }
+        if (this.rng.chance(p)) { this.wards = this.wards.filter((x) => x !== w); best.stats.wardsKilled++; this.gain(best, K.dewardGold + K.dewardGoldPerMin * minute(t), K.dewardXp + K.dewardXpPerMin * minute(t)); }
       }
     }
   }

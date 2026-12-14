@@ -73,7 +73,7 @@ All balance numbers live in `src/engine/tuning.ts`.
 | Team ahead at 20:00 wins | 78-82% | 70-78% |
 | Shardkeeper kills | 1.7 | 1.5-2.5 |
 | Behemoth kills | 1.7 | 2.0-2.8 (still low) |
-| Observers per team | 19 | 20-28 (slightly low) |
+| Observers per team | 14.5 | 13-18 (stock: 2 at start, +1 per 135 s, max 4) |
 | Dawn win rate (mirror test, 200 games) | 52.5% | 50-54% |
 | T1 vs T2 / T1 vs T3 / T2 vs T3 | 68% / 90-95% / 72-77% | 70-78 / 85-92 / 70-78 |
 

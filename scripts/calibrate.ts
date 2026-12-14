@@ -76,7 +76,7 @@ for (const pos of [1, 2, 3, 4, 5]) {
   row(`Pos ${pos} GPM / XPM / deaths`, `${posStat(pos, (h) => h.gpm)} / ${posStat(pos, (h) => h.xpm)} / ${posStat(pos, (h) => h.deaths)}`, ['600-719 / 680-799 / 3.2-4.5', '560-669 / 660-779 / 4-5.5', '460-549 / 540-639 / 5.2-6.8', '310-379 / 400-479 / 6.2-8', '260-319 / 350-419 / 6.5-8.5'][pos - 1]);
 }
 row('Pos 1 last hits at end', posStat(1, (h) => h.lastHits), '~300-450');
-row('Observers per team', r1(mean(games.map((g) => g.heroes.filter((h) => h.side === 'dawn').reduce((s, h) => s + h.obsPlaced, 0)))), '~20-28');
+row('Observers per team', r1(mean(games.map((g) => g.heroes.filter((h) => h.side === 'dawn').reduce((s, h) => s + h.obsPlaced, 0)))), '~13-18 (max ~19 with 135s restock)');
 
 // 2) Tier gaps (A2) and upsets (A3).
 function series(ta: Team[], tb: Team[], n: number, seed: number) {

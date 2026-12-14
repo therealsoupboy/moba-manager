@@ -24,7 +24,14 @@ export const TUNING = {
   planFarm: 0.35,
   planFarmLate: 0.6,
   catchUp: 1100,
-  obsRestock: 40,
+  obsRestock: 135,       // observer restock seconds (James)
+  obsStart: 2,
+  obsMax: 4,
+  obsDuration: 360,      // 6 minutes
+  dewardGold: 100,
+  dewardGoldPerMin: 4,
+  dewardXp: 50,          // XP assumed: 50 + 5/min (James: 'scaling XP')
+  dewardXpPerMin: 5,
 
   // Lanes
   laneDomK: 1.0,
