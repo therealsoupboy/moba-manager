@@ -106,3 +106,11 @@ canvas.map { width: 100%; max-width: 760px; aspect-ratio: 1; border-radius: 10px
 .coach-pick.top { border-color: var(--mid); }
 .good { color: var(--good); font-size: 12px; }
 .hero-card .meta { display: block; margin-top: 1px; }
+.toasts { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.toast { background: rgba(12, 17, 25, 0.92); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; padding: 8px 16px; text-align: center; min-width: 240px; animation: toast-in 0.25s ease-out; box-shadow: 0 8px 24px rgba(0,0,0,0.45); }
+.toast.dawn { border-left-color: var(--dawn, #3fc48a); }
+.toast.dusk { border-left-color: var(--dusk, #e0603f); }
+.toast-title { font-weight: 800; font-size: 17px; }
+.toast-sub { font-size: 12px; color: var(--muted); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

@@ -46,6 +46,9 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
   const hlRef = useRef(hl); hlRef.current = hl;
   const namesRef = useRef(names); namesRef.current = names;
 
+  const highlights = useMemo(() => buildHighlights(result, setup), [result]);
+  // Each pop-up stays about 3 real seconds whatever the speed.
+  const live = highlights.filter((h) => t >= h.t && t < h.t + 3 * BASE_RATE * speed).slice(-2);
   const frame = result.frames[Math.floor(t)];
   const over = Math.floor(t) >= last;
   const shown = result.events.filter((e) => e.t <= t);
@@ -77,7 +80,17 @@ export function MatchView({ setup, occasion, onFinish }: { setup: Setup; occasio
       <div className="content">
         <div className="viewer">
           <div>
-            <canvas ref={canvas} className="map" />
+            <div style={{ position: 'relative' }}>
+              <canvas ref={canvas} className="map" />
+              <div className="toasts">
+                {live.map((h) => (
+                  <div key={h.id} className={`toast ${h.side}`}>
+                    <div className="toast-title">{h.title}</div>
+                    <div className="toast-sub">{h.sub}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
             <div className="row" style={{ marginTop: 6 }}>
               <label className="small"><input type="checkbox" checked={names} onChange={(e) => setNames(e.target.checked)} /> Hero names</label>
               <span className="note">Squares are towers, triangles barracks, B is the Behemoth, yellow dots are wards, ringed dots are neutral camps. Small dots on the lanes are creep waves.</span>
@@ -156,4 +169,40 @@ function NetWorthPanel({ frame, setup, hl, setHl }: { frame: Frame; setup: Setup
       </table>
     </div>
   );
+}
+
+interface Highlight { id: string; t: number; side?: Side; title: string; sub: string; }
+const STREAK = ['', '', 'Double kill', 'Triple kill', 'Ultra kill', 'Rampage'];
+
+/** Pop-up moments: multi-kills, wipes, huge plays, first blood, Behemoth, mega creeps, comebacks. */
+function buildHighlights(result: MatchResult, setup: Setup): Highlight[] {
+  const who = (idx: number) => {
+    const side: Side = idx < 5 ? 'dawn' : 'dusk';
+    const i = idx % 5;
+    return { side, label: `Pos ${i + 1} ${setup[side].heroes[i].name}`, tag: setup[side].players[i].tag };
+  };
+  const out: Highlight[] = [];
+  const chain = new Map<number, { n: number; last: number }>();
+  for (const e of result.events) {
+    const id = `${e.t}-${out.length}`;
+    if ((e.type === 'kill' || e.type === 'firstblood') && e.heroes && !e.text.includes('Heartstone')) {
+      const k = e.heroes[0];
+      const c = chain.get(k);
+      const n = c && e.t - c.last <= 18 ? c.n + 1 : 1;
+      chain.set(k, { n, last: e.t });
+      if (n >= 2) { const w = who(k); out.push({ id, t: e.t, side: w.side, title: `${w.label}: ${STREAK[Math.min(5, n)]}!`, sub: w.tag }); }
+      if (e.type === 'firstblood') { const w = who(k); out.push({ id: id + 'fb', t: e.t, side: w.side, title: 'First blood!', sub: `${w.tag} (${w.label})` }); }
+    } else if (e.type === 'fight' && e.text.includes('game-changing play') && e.heroes?.length) {
+      const w = who(e.heroes[0]); out.push({ id, t: e.t, side: w.side, title: `${w.label}: huge play!`, sub: `${w.tag} turns the fight` });
+    } else if (e.type === 'fight' && e.text.includes('wipe')) {
+      out.push({ id, t: e.t, side: e.side, title: 'Team wipe!', sub: e.text });
+    } else if (e.type === 'behemoth') {
+      out.push({ id, t: e.t, side: e.side, title: 'Behemoth slain', sub: e.text.split('. ')[1] ?? '' });
+    } else if (e.type === 'megacreeps' || e.type === 'comeback' || e.type === 'gg') {
+      out.push({ id, t: e.t, side: e.side, title: e.type === 'megacreeps' ? 'Mega creeps!' : e.type === 'gg' ? 'GG called' : 'Comeback!', sub: e.text });
+    } else if (e.type === 'kill' && e.text.includes('Heartstone') && e.heroes) {
+      const w = who(e.heroes[1]); out.push({ id, t: e.t, side: w.side, title: 'Heartstone saves the day', sub: `${w.label} comes back to life` });
+    }
+  }
+  return out.sort((a, b) => a.t - b.t);
 }

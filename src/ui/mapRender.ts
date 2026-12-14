@@ -129,7 +129,7 @@ export function drawFrame(g: CanvasRenderingContext2D, bg: HTMLCanvasElement, a:
   for (const w of a.wards) {
     g.fillStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.08)' : 'rgba(224,96,63,0.08)';
     g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.fill();
-    g.fillStyle = '#f3e27a'; g.strokeStyle = '#0a0f14'; g.lineWidth = 1.2 * s; g.beginPath(); g.arc(w.x * s, w.y * s, 4.5 * s, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#f3e27a'; g.strokeStyle = SIDE_COLOR[w.side]; g.lineWidth = 2.2 * s; g.beginPath(); g.arc(w.x * s, w.y * s, 4.5 * s, 0, Math.PI * 2); g.fill(); g.stroke();
   }
   // Fights
   for (const ft of a.fights) {

@@ -556,11 +556,19 @@ class MatchSim {
     const g = this.nwGapShare(h.side);
     // O16: ahead -> more offensive wards, behind -> defensive.
     if (minute(this.t) < 4) deep = false;
-    const pDeep = minute(this.t) < 4 ? 0 : clamp((deep ? 0.6 : 0.3) + g * 1.2 + (tm.strategy.vision - 1) * 0.2, 0.05, 0.85);
+    // Offensive warding: more when ahead, with a vision-heavy plan, aggressive players or
+    // strong game sense; behind teams mostly ward at home.
+    const sense = af(h.player.attrs.vision) * 0.15 + af(h.player.attrs.aggression) * 0.1;
+    const pDeep = minute(this.t) < 4 ? 0 : clamp((deep ? 0.65 : 0.42) + g * 1.2 + (tm.strategy.vision - 1) * 0.2 + sense, 0.08, 0.88);
     const useDeep = this.rng.chance(pDeep);
     const spot = this.rng.pick(useDeep ? spots.deep : spots.own);
-    this.setTask(h, 'ward', jitter(this.rng, spot, 15), 30);
+    this.setTask(h, 'ward', jitter(this.rng, spot, 15), useDeep ? 45 : 30);
     (h as any).wardDeep = useDeep;
+    // Deep wards are usually placed by the two supports together, for safety.
+    if (useDeep) {
+      const buddy = tm.heroes.find((o) => o !== h && o.pos >= 4 && o.alive && (o.task === 'lane' || o.task === 'roam' || o.task === 'jungle' || o.task === 'stack') && dist(o, h) < 350);
+      if (buddy && this.rng.chance(0.6)) { this.setTask(buddy, 'roam', jitter(this.rng, spot, 30), 45); }
+    }
   }
 
   nearest(h: Pt, pts: Pt[]): Pt { let b = pts[0], bd = Infinity; for (const p of pts) { const d = dist(h, p); if (d < bd) { bd = d; b = p; } } return b; }

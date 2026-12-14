@@ -136,7 +136,14 @@ for (const side of ['dawn', 'dusk'] as Side[]) dawnCamps.forEach((c, i) => CAMPS
 
 /** Ward spots per side (own half and offensive spots in the enemy half), from questionnaire O19. */
 const dawnOwnWards: Pt[] = [{ x: 440, y: 560 }, { x: 560, y: 700 }, { x: 350, y: 880 }, { x: 200, y: 500 }, { x: 300, y: 600 }, { x: 600, y: 860 }, { x: 130, y: 300 }];
-const dawnDeepWards: Pt[] = [{ x: 560, y: 360 }, { x: 650, y: 250 }, { x: 760, y: 420 }, { x: 330, y: 360 }, { x: 680, y: 640 }, { x: 820, y: 330 }, { x: 420, y: 220 }];
+// Offensive spots inside the Dusk half: jungle entrances, camps, high-ground cliffs and runes,
+// used to set up smokes and track the enemy's farming patterns.
+const dawnDeepWards: Pt[] = [
+  { x: 500, y: 205 }, { x: 405, y: 285 }, { x: 600, y: 250 }, { x: 560, y: 330 },  // their safe jungle
+  { x: 760, y: 470 }, { x: 835, y: 385 }, { x: 700, y: 430 },                      // their triangle
+  { x: 720, y: 600 }, { x: 800, y: 560 },                                           // their off-lane jungle
+  { x: 470, y: 360 }, { x: 640, y: 520 },                                           // river entrances on their side
+];
 export const WARD_SPOTS: Record<Side, { own: Pt[]; deep: Pt[] }> = {
   dawn: { own: dawnOwnWards, deep: dawnDeepWards },
   dusk: { own: dawnOwnWards.map(mirror), deep: dawnDeepWards.map(mirror) },
