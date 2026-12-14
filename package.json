@@ -1,0 +1,40 @@
+{
+  "name": "moba-manager",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest run",
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "calibrate": "tsx scripts/calibrate.ts",
+    "heroes": "tsx tools/build-heroes.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/therealsoupboy/moba-manager.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/therealsoupboy/moba-manager/issues"
+  },
+  "homepage": "https://github.com/therealsoupboy/moba-manager#readme",
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "type": "module"
+}

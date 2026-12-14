@@ -1,0 +1,232 @@
+{
+  "_about": "Position movement model for the 2D match sim. Built from 12 T1 games (DreamLeague 30) + 2 T2 qualifier games logged in position-movement.md. Values are eyeball estimates from heat maps, meant as starting points for calibration. Zones are relative to the team (SAFE = own safe lane etc.).",
+  "version": "0.1 (14 Dec 2026)",
+  "zones": {
+    "SAFE": "Own safe lane (Dawn bottom, Dusk top)",
+    "MID": "Mid lane",
+    "OFF": "Own off lane (Dawn top, Dusk bottom)",
+    "OJ": "Own jungle incl. own triangle and pull/stack camps",
+    "EJ": "Enemy jungle incl. enemy triangle and deep wards",
+    "RIV": "River, runes, Behemoth/Shardkeeper pits",
+    "BASE": "Own base / fountain / high ground",
+    "EHG": "Enemy high ground (sieges)"
+  },
+  "phases": {
+    "P1": [
+      0,
+      12
+    ],
+    "P2": [
+      12,
+      25
+    ],
+    "P3": [
+      25,
+      null
+    ]
+  },
+  "baseZoneShare": {
+    "_note": "Percent of time per zone in an EVEN game. Game-state modifiers below shift these.",
+    "P1": {
+      "pos1": {
+        "SAFE": 75,
+        "MID": 0,
+        "OFF": 0,
+        "OJ": 15,
+        "EJ": 0,
+        "RIV": 5,
+        "BASE": 5
+      },
+      "pos2": {
+        "SAFE": 0,
+        "MID": 65,
+        "OFF": 5,
+        "OJ": 5,
+        "EJ": 0,
+        "RIV": 20,
+        "BASE": 5
+      },
+      "pos3": {
+        "SAFE": 0,
+        "MID": 0,
+        "OFF": 80,
+        "OJ": 5,
+        "EJ": 5,
+        "RIV": 5,
+        "BASE": 5
+      },
+      "pos4": {
+        "SAFE": 10,
+        "MID": 15,
+        "OFF": 35,
+        "OJ": 10,
+        "EJ": 5,
+        "RIV": 15,
+        "BASE": 10
+      },
+      "pos5": {
+        "SAFE": 50,
+        "MID": 5,
+        "OFF": 5,
+        "OJ": 15,
+        "EJ": 0,
+        "RIV": 15,
+        "BASE": 10
+      }
+    },
+    "P2": {
+      "pos1": {
+        "SAFE": 35,
+        "MID": 10,
+        "OFF": 0,
+        "OJ": 40,
+        "EJ": 0,
+        "RIV": 10,
+        "BASE": 5
+      },
+      "pos2": {
+        "SAFE": 10,
+        "MID": 20,
+        "OFF": 10,
+        "OJ": 15,
+        "EJ": 20,
+        "RIV": 20,
+        "BASE": 5
+      },
+      "pos3": {
+        "SAFE": 0,
+        "MID": 5,
+        "OFF": 50,
+        "OJ": 15,
+        "EJ": 15,
+        "RIV": 10,
+        "BASE": 5
+      },
+      "pos4": {
+        "SAFE": 15,
+        "MID": 15,
+        "OFF": 15,
+        "OJ": 15,
+        "EJ": 15,
+        "RIV": 15,
+        "BASE": 10
+      },
+      "pos5": {
+        "SAFE": 20,
+        "MID": 15,
+        "OFF": 10,
+        "OJ": 20,
+        "EJ": 10,
+        "RIV": 15,
+        "BASE": 10
+      }
+    },
+    "P3": {
+      "_note": "Team mostly moves as a group (50-60% of time together). Pos 1 splits off to farm between fights; supports sit at the edge of the group / river / enemy jungle for vision. After 60 min, 100% grouped.",
+      "groupedShare": {
+        "25-60": 0.55,
+        "60+": 0.9
+      },
+      "splitFarmer": "pos1"
+    }
+  },
+  "laneTimings": {
+    "pos4FirstLeavesLane": [
+      5,
+      10
+    ],
+    "pos5LeavesLaneLater": true,
+    "pos1LeavesLaneToOwnJungle": [
+      12,
+      15
+    ],
+    "pos1ReachesMidArea": [
+      15,
+      20
+    ],
+    "pos3LastCoreToLeaveLane": [
+      20,
+      25
+    ],
+    "pos2SpreadsAfter": 10,
+    "supportsMaySwapLaneDuringLaning": true,
+    "earlyLeadShiftsTimingsEarlierBy": 10
+  },
+  "laneFrontLine": {
+    "_note": "Each lane has a front line between the two T1 towers. It moves toward the tower of the side losing the lane. Losing carry farms back near own T2; losing offlaner is pushed down its own lane edge; winning offlane pair camps in the enemy safe lane.",
+    "start": 0.5,
+    "movesWithLaneOutcome": true
+  },
+  "territory": {
+    "_note": "Default territory a team controls from its net worth gap, measured as a share of total net worth (NOT raw gold). A 10k gap at 20 min matters far more than at 50 min. Fight-power/scaling modifiers can override (a scaling lineup can hold more ground).",
+    "byDeficitShare": [
+      {
+        "deficit": "about even",
+        "controls": "own half + river; both teams meet in centre; each farms own jungle"
+      },
+      {
+        "deficit": "small (~5k early)",
+        "controls": "own half; behind team farms the outer ring (side lanes, map edges), leader holds centre/river"
+      },
+      {
+        "deficit": "medium (~10k early)",
+        "controls": "own jungle + T3 area; leader's pos1 farms enemy jungle"
+      },
+      {
+        "deficit": "large (15k+ early)",
+        "controls": "base only; scaling lineups turtle, non-scaling lineups lose or GG within ~5-10 min"
+      }
+    ],
+    "steadyLeadGainsOneZonePer5kEarly": true,
+    "trendBeatsSize": "If the gap is shrinking, the behind team regains territory BEFORE it is actually ahead.",
+    "evenTeamsSmallerSwings": true
+  },
+  "roleHabits": {
+    "pos1": "Most lane-locked hero until ~15 min. Farms own jungle next to lane. Enters enemy jungle only when team is clearly ahead. When behind, farms safest areas.",
+    "pos2": "Spreads fastest after 10 min. Core most likely to enter enemy jungle, even slightly behind. May farm own jungle early.",
+    "pos3": "Stays in off lane longest of the cores. With pos4, 'owns' the off-lane side into P2. When behind, farms own triangle near base.",
+    "pos4": "First to leave lane. Longest trips: lane-to-lane across the whole map, often via the river (the support highway) or the central crossroads; sometimes via own base. Can cross the map for a gank in the first 5 min.",
+    "pos5": "Stays in safe lane longer, shorter roams, pulls/stacks own jungle, wards river/enemy jungle."
+  },
+  "events": {
+    "fightWinByBehindTeam": "Temporary territory push for ~one 5-min window, then the net-worth trend takes over again.",
+    "decisiveFight": "Loser collapses into own base within one 5-min window; winner spreads over the whole map incl. enemy jungle.",
+    "objectiveGather": "Late game, Behemoth / Shardkeeper / key towers pull all 10 heroes into one small area (confirmed Behemoth, game 11).",
+    "failedHighGroundSiege": "Most common comeback trigger (games 1, 4, 11). Defender's ability to hold high ground must be a real factor.",
+    "midGameStack": "A team can stack 3+ heroes on one side of the map in the mid game. Should come from strategy settings, not happen at random."
+  },
+  "gg": {
+    "_status": "Draft approved by James 14 Dec (2 T2 cases). Refine with more marked GGs.",
+    "principle": "A GG only shortens the game; it never changes the result (throne would fall a few minutes later at the same advantage).",
+    "notAThreshold": "A low win chance alone is not enough: a team at ~1% vs mega creeps can still win a fight and come back.",
+    "observedCases": [
+      {
+        "game": "T2-1",
+        "minute": 24,
+        "goldGap": 21800,
+        "xpGap": 32600,
+        "buildings": "1 barracks down",
+        "shape": "even to 12, steady snowball"
+      },
+      {
+        "game": "T2-2",
+        "minute": 23,
+        "goldGap": 20200,
+        "xpGap": 22600,
+        "buildings": "all barracks alive, 2 T3s + all outer towers lost",
+        "shape": "even to 7, steady snowball"
+      }
+    ],
+    "draftConditions": [
+      "large gap relative to game time",
+      "gap not shrinking over last 5-10 min",
+      "losing team confined to base",
+      "losing lineup does not scale (scaling lineups turtle instead)"
+    ]
+  },
+  "tiers": {
+    "_note": "T2 movement looked the same as T1 in the 2 T2 games logged. Tier difference so far shows up in how fast games break open, not in where heroes go. Tier effects should come mainly from player attributes (decision speed, positioning, discipline), not a separate movement table. Suggested links: Map Movement (rotation timing/routes), Positioning (lane front line, fight spacing), Decision Making + Game Sense (when to group, siege, GG), Vision (enemy-jungle presence), Farming (outer-ring and jungle efficiency).",
+    "_status": "Approach approved by James 14 Dec: tier differences come from player attributes, not separate movement tables."
+  },
+  "map": "James 14 Dec: base the 2D map on the high-res reference map in the project context files, simplified as needed."
+}
