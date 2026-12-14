@@ -1,7 +1,6 @@
 // 2D map renderer. The static map (ground, river, lanes, jungle, bases) is drawn once to an
 // offscreen canvas; each frame draws structures, wards, creep fronts, fights and heroes on top.
 import { BARRACKS, BEHEMOTH_PITS, CAMPS, FOUNTAIN, LANE_PATHS, LANES, OBELISK, POWER_RUNES, RIVER, SHARDKEEPER, TOWERS, WISDOM_SHRINE, lanePoint, type Pt } from '../data/map';
-import { Rng } from '../engine/rng';
 import type { Frame } from '../engine/match';
 import type { Side } from '../engine/types';
 
@@ -21,18 +20,6 @@ export function drawStaticMap(size: number): HTMLCanvasElement {
   const grad = g.createLinearGradient(0, size, size, 0);
   grad.addColorStop(0, 'rgba(40,70,52,0.55)'); grad.addColorStop(0.5, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(70,40,40,0.5)');
   g.fillStyle = grad; g.fillRect(0, 0, size, size);
-  // Jungle: a few soft, low-contrast tree groves only, to keep the map clean and readable.
-  const rng = new Rng(42);
-  let groves = 0;
-  for (let i = 0; i < 400 && groves < 14; i++) {
-    const p = { x: rng.range(60, 940), y: rng.range(60, 940) };
-    if (nearLane(p, 70) || riverDistance(p) < 75 || Math.hypot(p.x - 100, p.y - 900) < 230 || Math.hypot(p.x - 900, p.y - 100) < 230) continue;
-    if (CAMPS.some((c) => Math.hypot(c.pos.x - p.x, c.pos.y - p.y) < 45)) continue;
-    groves++;
-    const dusk = p.x - p.y > 0;
-    g.fillStyle = dusk ? 'rgba(90,50,52,0.35)' : 'rgba(44,92,60,0.35)';
-    for (let j = 0; j < 3; j++) { g.beginPath(); g.arc((p.x + rng.range(-16, 16)) * s, (p.y + rng.range(-16, 16)) * s, rng.range(14, 22) * s, 0, Math.PI * 2); g.fill(); }
-  }
   // River
   g.strokeStyle = '#1f4a63'; g.lineWidth = 46 * s; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); RIVER.forEach((p, i) => (i ? g.lineTo(...P(p)) : g.moveTo(...P(p)))); g.stroke();
@@ -140,8 +127,9 @@ export function drawFrame(g: CanvasRenderingContext2D, bg: HTMLCanvasElement, a:
   if (a.behemothAlive) { g.fillStyle = '#c9a227'; g.strokeStyle = '#0a0f14'; g.lineWidth = 2 * s; g.beginPath(); g.arc(pit.x * s, pit.y * s, 15 * s, 0, Math.PI * 2); g.fill(); g.stroke(); g.fillStyle = '#0a0f14'; g.font = `bold ${16 * s}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('B', pit.x * s, pit.y * s + 0.5); }
   // Wards
   for (const w of a.wards) {
-    g.fillStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.08)' : 'rgba(224,96,63,0.08)';
-    g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.fill();
+    // Ward vision: a faint dashed ring rather than a filled disc, to keep the map clean.
+    g.strokeStyle = w.side === 'dawn' ? 'rgba(63,196,138,0.28)' : 'rgba(224,96,63,0.28)'; g.lineWidth = 1 * s; g.setLineDash([4 * s, 5 * s]);
+    g.beginPath(); g.arc(w.x * s, w.y * s, 115 * s, 0, Math.PI * 2); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#f3e27a'; g.strokeStyle = '#0a0f14'; g.lineWidth = 1.2 * s; g.beginPath(); g.arc(w.x * s, w.y * s, 4.5 * s, 0, Math.PI * 2); g.fill(); g.stroke();
   }
   // Fights
