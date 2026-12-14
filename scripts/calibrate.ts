@@ -69,7 +69,7 @@ row('First T2 / first T3 fall (min)', `${dbgAvg('firstT2')} / ${dbgAvg('firstT3'
 row('HG fights won by attacker', `${dbgAvg('hgfight_att_win')} vs ${dbgAvg('hgfight_att_loss')}`, '');
 row('Push fights won by attacker', `${dbgAvg('pushfight_att_win')} vs ${dbgAvg('pushfight_att_loss')}`, '');
 row('HG plans started / arrived', `${dbgAvg('start_highground')} / ${dbgAvg('arrive_highground')}`, '');
-const lateKeys = new Set(games.flatMap((g) => Object.keys(g.debug ?? {}).filter((k) => (process.env.LATE && k.startsWith('late_')) || k.startsWith('start_') || k.startsWith('arrive_') || k.startsWith('fight_') || k.startsWith('fb') || k.startsWith('behend'))));
+const lateKeys = new Set(games.flatMap((g) => Object.keys(g.debug ?? {}).filter((k) => (process.env.LATE && k.startsWith('late_')) || k.startsWith('start_') || k.startsWith('arrive_') || k.startsWith('fight_') || k.startsWith('fb') || k.startsWith('behend') || k.startsWith('pushend') || k.startsWith('escort'))));
 for (const k of [...lateKeys].sort()) row(k, r1(mean(games.map((g) => g.debug?.[k] ?? 0))), '');
 row('Ended by GG (%)', r1(pct(games.map((g) => g.endReason === 'gg'))), 'some');
 for (const pos of [1, 2, 3, 4, 5]) {

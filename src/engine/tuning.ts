@@ -37,7 +37,8 @@ export const TUNING = {
   pushLevel: 0.3,
   planShove: 0.005,
   safeLaneEq: 0.38,
-  backdoor: 0.45,
+  backdoor: 0.1,
+  escortSpeed: 0.011,
   earlyPush: 0.8,
   pushNw: 4000,
 

@@ -922,6 +922,11 @@ class MatchSim {
       const alive = plan.members.filter((i) => this.heroes[i].alive && this.heroes[i].planId === plan.id).length;
       this.bump(!this.behemoth.alive ? 'behend_done' : alive === 0 ? 'behend_dead' : this.t >= plan.until ? (plan.arrived ? 'behend_timeout_arr' : 'behend_timeout_walk') : 'behend_other');
     }
+    if (plan.kind === 'push') {
+      const pe = plan as Plan & { escortEnd?: number };
+      const alive = plan.members.filter((i) => this.heroes[i].alive && this.heroes[i].planId === plan.id).length;
+      this.bump(`pushend_${pe.escortEnd ? 'esc' : 'noesc'}_${plan.arrived ? 'arr' : 'notarr'}_${alive === 0 ? 'dead' : this.t >= plan.until ? 'timeout' : 'other'}`);
+    }
     if (plan.kind === 'highground') {
       const alive = plan.members.filter((i) => this.heroes[i].alive && this.heroes[i].planId === plan.id).length;
       this.bump(alive === 0 ? 'hgend_dead' : this.t >= plan.until ? 'hgend_timeout' : 'hgend_other');
@@ -949,6 +954,9 @@ class MatchSim {
         // Smoke spotted / bumped (F4: 15-25%) handled by encounter detection.
         continue;
       }
+      // Pushing follows the creep wave: towers have backdoor protection, so the group clears
+      // the enemy wave and walks down the lane with its own creeps before hitting the tower.
+      if ((plan.kind === 'push' || plan.kind === 'highground') && plan.towerIdx !== undefined && this.escortWave(plan, members)) continue;
       const near = members.filter((h) => dist(h, plan.target) < 70 && h.task !== 'fight');
       if (!plan.arrived && near.length >= Math.min(2, members.length)) {
         plan.arrived = true;
@@ -964,6 +972,35 @@ class MatchSim {
         case 'shard': this.planShard(plan, near); break;
       }
     }
+  }
+
+  /** Returns true while the group is still bringing its wave up to the target tower. */
+  escortWave(plan: Plan, members: SimHero[]): boolean {
+    const tw = this.towers[plan.towerIdx!];
+    if (!tw.alive || tw.def.lane === 'base') return false;
+    const lane = tw.def.lane;
+    const L = this.lanes[lane];
+    const dir = plan.side === 'dawn' ? 1 : -1;
+    const gap = (tw.def.t - L.front) * dir; // > 0: our wave has not reached the tower yet
+    const p = plan as Plan & { escortEnd?: number; escortTower?: number; escorting?: boolean };
+    if (p.escortTower !== plan.towerIdx) { p.escortTower = plan.towerIdx; p.escortEnd = undefined; }
+    const release = () => {
+      // Wave is at the tower (or we gave up waiting): move onto the tower itself.
+      if (p.escorting) for (const h of members) if (h.task === 'plan') h.dest = jitter(this.rng, plan.target, 18);
+      p.escorting = false;
+      return false;
+    };
+    if (gap <= 0.05) return release();
+    p.escortEnd ??= this.t + 150;
+    if (this.t > p.escortEnd) return release();
+    p.escorting = true;
+    const wavePt = lanePoint(lane, L.front - dir * 0.015);
+    const withWave = members.filter((h) => dist(h, wavePt) < 80 && h.task !== 'fight');
+    if (withWave.length) L.front += dir * K.escortSpeed * Math.min(1, 0.5 + 0.2 * withWave.length);
+    plan.until = Math.max(plan.until, this.t + 20);
+    for (const h of members) if (h.task === 'plan') { h.dest = jitter(this.rng, wavePt, 16); h.taskUntil = Math.max(h.taskUntil, plan.until); }
+    this.bump('escort_tick');
+    return true;
   }
 
   planSiege(plan: Plan, near: SimHero[]) {
