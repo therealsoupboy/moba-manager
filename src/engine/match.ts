@@ -587,7 +587,10 @@ class MatchSim {
       // Equilibrium sits between the outermost alive towers of each side.
       const dawnT = Math.max(...this.towers.filter((t) => t.alive && t.def.side === 'dawn' && t.def.lane === lane).map((t) => t.def.t), 0.03);
       const duskT = Math.min(...this.towers.filter((t) => t.alive && t.def.side === 'dusk' && t.def.lane === lane).map((t) => t.def.t), 0.97);
-      let eq = (dawnT + duskT) / 2;
+      // Side lanes: the natural meeting point sits closer to the safe-lane tower (it protects
+      // the carry from dives) and far from the off-lane tower (a harder, more gankable lane).
+      const safeShare = K.safeLaneEq;
+      let eq = lane === 'mid' ? (dawnT + duskT) / 2 : lane === 'bot' ? dawnT + safeShare * (duskT - dawnT) : duskT - safeShare * (duskT - dawnT);
       // Barracks down -> super/mega creeps push that lane (F21).
       const raxDown = (s: Side) => this.rax.filter((r) => !r.alive && r.def.side === s).length;
       const laneRaxDown = (s: Side) => this.rax.some((r) => !r.alive && r.def.side === s && r.def.lane === lane);

@@ -10,11 +10,24 @@ export const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 export type LaneId = 'top' | 'mid' | 'bot';
 export const LANES: LaneId[] = ['top', 'mid', 'bot'];
 
-/** Lane polylines from the Dawn base to the Dusk base. */
+/** Rounds a corner: quadratic curve from `r` before the corner to `r` after it. */
+function roundCorner(a: Pt, c: Pt, b: Pt, r: number, n = 10): Pt[] {
+  const p0 = { x: c.x + (a.x - c.x) * r / dist(a, c), y: c.y + (a.y - c.y) * r / dist(a, c) };
+  const p2 = { x: c.x + (b.x - c.x) * r / dist(b, c), y: c.y + (b.y - c.y) * r / dist(b, c) };
+  const out: Pt[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, u = 1 - t;
+    out.push({ x: u * u * p0.x + 2 * u * t * c.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * c.y + t * t * p2.y });
+  }
+  return out;
+}
+const CORNER_R = 150;
+
+/** Lane paths from the Dawn base to the Dusk base. Side lanes curve round their corner. */
 export const LANE_PATHS: Record<LaneId, Pt[]> = {
-  top: [{ x: 78, y: 770 }, { x: 85, y: 85 }, { x: 770, y: 78 }],
+  top: [{ x: 78, y: 770 }, ...roundCorner({ x: 78, y: 770 }, { x: 85, y: 85 }, { x: 770, y: 78 }, CORNER_R), { x: 770, y: 78 }],
   mid: [{ x: 200, y: 800 }, { x: 800, y: 200 }],
-  bot: [{ x: 230, y: 922 }, { x: 915, y: 915 }, { x: 922, y: 230 }],
+  bot: [{ x: 230, y: 922 }, ...roundCorner({ x: 230, y: 922 }, { x: 915, y: 915 }, { x: 922, y: 230 }, CORNER_R), { x: 922, y: 230 }],
 };
 
 /** Safe lane / off lane per side. */
@@ -55,13 +68,13 @@ export interface BarracksDef { id: string; side: Side; lane: LaneId; pos: Pt; }
 const TOWER_HP: Record<TowerTier, number> = { 1: 650, 2: 1500, 3: 2000, 4: 1700 };
 
 const dawnTowers: { lane: LaneId | 'base'; tier: TowerTier; pos: Pt }[] = [
-  { lane: 'top', tier: 1, pos: { x: 82, y: 400 } },
+  { lane: 'top', tier: 1, pos: { x: 82, y: 390 } },
   { lane: 'top', tier: 2, pos: { x: 80, y: 575 } },
   { lane: 'top', tier: 3, pos: { x: 79, y: 715 } },
   { lane: 'mid', tier: 1, pos: { x: 405, y: 595 } },
   { lane: 'mid', tier: 2, pos: { x: 320, y: 680 } },
   { lane: 'mid', tier: 3, pos: { x: 245, y: 755 } },
-  { lane: 'bot', tier: 1, pos: { x: 640, y: 919 } },
+  { lane: 'bot', tier: 1, pos: { x: 790, y: 919 } },
   { lane: 'bot', tier: 2, pos: { x: 440, y: 921 } },
   { lane: 'bot', tier: 3, pos: { x: 285, y: 922 } },
   { lane: 'base', tier: 4, pos: { x: 150, y: 835 } },
@@ -71,10 +84,12 @@ const dawnTowers: { lane: LaneId | 'base'; tier: TowerTier; pos: Pt }[] = [
 export const TOWERS: TowerDef[] = [];
 for (const side of ['dawn', 'dusk'] as Side[]) {
   for (const d of dawnTowers) {
-    const pos = side === 'dawn' ? d.pos : mirror(d.pos);
+    const raw = side === 'dawn' ? d.pos : mirror(d.pos);
     // Point reflection swaps top and bottom lanes.
     const lane = side === 'dawn' || d.lane === 'mid' || d.lane === 'base' ? d.lane : d.lane === 'top' ? 'bot' : 'top';
-    const t = lane === 'base' ? (side === 'dawn' ? 0 : 1) : laneParamOf(lane, pos);
+    const t = lane === 'base' ? (side === 'dawn' ? 0 : 1) : laneParamOf(lane, raw);
+    // Lane towers sit exactly on the (curved) lane.
+    const pos = lane === 'base' ? raw : lanePoint(lane, t);
     TOWERS.push({ id: `${side}-${lane}-t${d.tier}${lane === 'base' ? (TOWERS.filter((x) => x.side === side && x.tier === 4).length ? 'b' : 'a') : ''}`, side, lane, tier: d.tier, pos, t, maxHp: TOWER_HP[d.tier] });
   }
 }
