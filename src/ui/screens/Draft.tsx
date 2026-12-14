@@ -9,7 +9,7 @@ import type { GameState, Setup } from '../App';
 import { comfortLabel, SCALING_NAMES } from '../common';
 
 const SHORT_ROLE: Record<string, string> = { Carry: 'Carry', Mid: 'Mid', Offlane: 'Off', 'Soft support': 'Sup 4', 'Hard support': 'Sup 5' };
-import { HeroDetail, HeroPortrait, roleWords, TraitTags } from '../heroUi';
+import { coachReasons, HeroDetail, HeroPortrait, roleWords, TraitTags } from '../heroUi';
 import { StrategyEditor } from './Strategies';
 
 interface Props { gs: GameState; setup: Setup; update: (p: Partial<GameState>) => void; onDone: (s: Setup) => void; onCancel: () => void; }
@@ -165,14 +165,14 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
               <div className="panel">
                 <h2>Coach suggestions {cur.kind === 'ban' ? '(ban)' : '(pick)'}</h2>
                 {myTurn ? suggestions.map((s) => (
-                  <div key={s.h.id} className="row" style={{ marginBottom: 4 }}>
+                  <div key={s.h.id} style={{ marginBottom: 6 }}>
                     <button className="btn small" onClick={() => setViewing(s.h.id)}>{s.h.name}</button>
-                    <span className="muted small">{cur.kind === 'ban' ? 'their best option' : comfortLabel(Math.max(...my.players.map((p) => p.comfort[s.h.id] ?? 0))) + ' on your team'}</span>
+                    <span className="muted small" style={{ marginLeft: 8 }}>{coachReasons(s.h, cur.kind, my.players, them.players, myPicks, enemyPicks).join(' · ')}</span>
                   </div>
                 )) : <span className="muted">Waiting for {them.team.short}.</span>}
               </div>
-              <DraftReportPanel title={`${my.team.short} (you)`} heroes={myPicks} report={reportMine} onView={setViewing} />
-              <DraftReportPanel title={them.team.short} heroes={enemyPicks} report={reportThem} onView={setViewing} />
+              <DraftReportPanel title="Your heroes" heroes={myPicks} report={reportMine} onView={setViewing} />
+              <DraftReportPanel title={`${them.team.short} heroes`} heroes={enemyPicks} report={reportThem} onView={setViewing} />
               {counters.length > 0 && <div className="panel"><h2>Counters</h2>{counters.slice(0, 8).map((c, i) => <div key={i} className="small">{c}</div>)}</div>}
             </div>
           </div>

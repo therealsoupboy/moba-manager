@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { META_STRENGTH } from '../data/meta';
+import { counterPressure, evaluateDraft } from '../engine/draftEval';
 import type { HeroDef, Player } from '../engine/types';
 import { comfortLabel, POS_NAMES, SCALING_NAMES, TRAIT_NAMES } from './common';
 
@@ -94,4 +95,31 @@ export function HeroDetail({ hero, players, onClose, action }: {
       </div>
     </div>
   );
+}
+
+/**
+ * Short reasons the coach gives for a suggested pick or ban.
+ * For a ban, `side` is the opponent: we look at what the hero would do for them.
+ */
+export function coachReasons(hero: HeroDef, kind: 'pick' | 'ban', ourPlayers: Player[], theirPlayers: Player[], ourPicks: HeroDef[], theirPicks: HeroDef[]): string[] {
+  const out: string[] = [];
+  const forPlayers = kind === 'pick' ? ourPlayers : theirPlayers;
+  const allies = kind === 'pick' ? ourPicks : theirPicks;
+  const foes = kind === 'pick' ? theirPicks : ourPicks;
+  const best = [...forPlayers].sort((a, b) => (b.comfort[hero.id] ?? 0) - (a.comfort[hero.id] ?? 0))[0];
+  const c = best ? best.comfort[hero.id] ?? 0 : 0;
+  if (c >= 70) out.push(kind === 'pick' ? `${comfortLabel(c)} hero for ${best.tag}` : `${comfortLabel(c)} hero for their ${best.tag}`);
+  const m = META_STRENGTH[hero.id] ?? 0;
+  if (m > 0.05) out.push('strong this patch');
+  const ctr = counterPressure([hero], foes).notes;
+  if (ctr.length) out.push(kind === 'pick' ? `counters their ${ctr[0].split(' counters ')[1].split(':')[0]}` : `would counter our ${ctr[0].split(' counters ')[1].split(':')[0]}`);
+  const combos = evaluateDraft([...allies, hero], 'teamfight').combos.filter((x) => x.includes(hero.name));
+  if (combos.length) out.push(kind === 'pick' ? `combo with our ${combos[0].split(':')[0].replace(hero.name, '').replace(' + ', '').trim()}` : `combo with their ${combos[0].split(':')[0].replace(hero.name, '').replace(' + ', '').trim()}`);
+  if (allies.length) {
+    const before = new Set(evaluateDraft(allies, 'teamfight').flaws);
+    const fixed = [...before].filter((f) => !evaluateDraft([...allies, hero], 'teamfight').flaws.includes(f));
+    if (fixed.length) out.push(kind === 'pick' ? `fixes our ${fixed[0].toLowerCase()}` : `would fix their ${fixed[0].toLowerCase()}`);
+  }
+  if (!out.length) out.push(kind === 'pick' ? 'solid fit for our lineup' : 'one of their best options');
+  return out.slice(0, 3);
 }
