@@ -104,3 +104,36 @@ export function styleMatchup(a: PlaystyleId, b: PlaystyleId): number {
   }
   return 0;
 }
+
+export interface StrategyAdvice { style: PlaystyleId; score: number; reasons: string[]; }
+
+/**
+ * Head coach's "final team talk": ranks every playstyle for the drafted heroes, the team's
+ * familiarity with it, and how it matches up against the style the opponent's draft points to.
+ * `coachSkill` (1-20, Drafting/tactical) adds noise for weaker coaches.
+ */
+export function adviseStrategy(mine: HeroDef[], theirs: HeroDef[], familiarity: Partial<Record<PlaystyleId, number>>, coachSkill = 12, seed = 1): StrategyAdvice[] {
+  const styles = Object.keys(PLAYSTYLE_BY_ID) as PlaystyleId[];
+  // The opponent's most likely plan is the style their heroes fit best.
+  const theirStyle = styles.map((s) => ({ s, f: evaluateDraft(theirs, s).fit })).sort((a, b) => b.f - a.f)[0].s;
+  const theirLate = theirs.filter((h) => h.scaling === 'L').length, theirEarly = theirs.filter((h) => h.scaling === 'E').length;
+  let n = seed >>> 0;
+  const noise = () => { n = (Math.imul(n ^ (n >>> 15), 2246822507) + 0x9e3779b9) >>> 0; return (n / 4294967296 - 0.5) * (20 - coachSkill) * 0.012; };
+  return styles.map((style) => {
+    const rep = evaluateDraft(mine, style);
+    const fam = (familiarity[style] ?? 50) / 100;
+    const match = styleMatchup(style, theirStyle);
+    let timing = 0;
+    if (style === 'tempo' && theirLate >= 2) timing = 0.08;
+    if ((style === 'scale' || style === 'protect') && theirEarly >= 3) timing = -0.08;
+    const score = rep.fit * 0.55 + fam * 0.3 + match * 1.5 + timing + noise();
+    const reasons: string[] = [];
+    reasons.push(rep.fit >= 0.6 ? 'Our heroes suit it well' : rep.fit >= 0.4 ? 'Our heroes can make it work' : 'Our heroes do not really suit it');
+    reasons.push(fam >= 0.7 ? 'the team knows it well' : fam >= 0.45 ? 'the team is fairly familiar with it' : 'the team has barely practised it');
+    if (match > 0) reasons.push(`it beats their likely ${PLAYSTYLE_BY_ID[theirStyle].name.toLowerCase()} plan`);
+    if (match < 0) reasons.push(`it struggles against their likely ${PLAYSTYLE_BY_ID[theirStyle].name.toLowerCase()} plan`);
+    if (timing > 0) reasons.push('their cores need time, so hit them early');
+    if (timing < 0) reasons.push('their early lineup will punish a slow game');
+    return { style, score, reasons };
+  }).sort((a, b) => b.score - a.score);
+}

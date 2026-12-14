@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { HEROES } from '../../data/heroes.generated';
-import { META_STRENGTH } from '../../data/meta';
 import { aiDraftAction, applyDraft, assignPositions, draftDone, heroById, heroValue, newDraft, taken, drafterSkill, type DraftSideInfo, type DraftState } from '../../engine/draft';
-import { counterPressure, evaluateDraft } from '../../engine/draftEval';
+import { adviseStrategy, counterPressure, evaluateDraft } from '../../engine/draftEval';
+import { PLAYSTYLE_BY_ID } from '../../data/strategies';
 import { Rng } from '../../engine/rng';
 import type { HeroDef, Pos, Side, Strategy } from '../../engine/types';
 import type { GameState, Setup } from '../App';
-import { comfortLabel, POS_NAMES } from '../common';
+import { comfortLabel } from '../common';
+import { HeroDetail, HeroPortrait, TraitTags } from '../heroUi';
 import { StrategyEditor } from './Strategies';
 
 interface Props { gs: GameState; setup: Setup; update: (p: Partial<GameState>) => void; onDone: (s: Setup) => void; onCancel: () => void; }
@@ -23,7 +24,7 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
   const [draft, setDraft] = useState<DraftState>(() => newDraft(first));
   const [tick, setTick] = useState(0);
   const [q, setQ] = useState('');
-  const [pendingHero, setPendingHero] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [strategy, setStrategy] = useState<Strategy>(my.strategy);
   const [order, setOrder] = useState<HeroDef[] | null>(null);
   const rng = useMemo(() => new Rng(setup.seed ^ 0x5bd1e995), [setup.seed]);
@@ -76,13 +77,14 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
 
   const choose = (id: string) => {
     if (!myTurn || used.has(id)) return;
+    setViewing(null);
     if (cur.kind === 'ban') { applyDraft(draft, id); setDraft({ ...draft }); return; }
-    setPendingHero(id);
-  };
-  const confirmPick = (pos: Pos) => {
-    if (!pendingHero) return;
-    applyDraft(draft, pendingHero, pos);
-    setPendingHero(null);
+    // No role is chosen at pick time: the roles are set after the draft, so flex picks stay open.
+    // Internally we note the most likely role so the coach's later suggestions stay sensible.
+    const h = heroById(id);
+    let bp: Pos = openPos[0] ?? 5, best = -99;
+    for (const p of openPos) { const v = heroValue(h, p, info(mySide), myPicks, enemyPicks); if (v > best) { best = v; bp = p; } }
+    applyDraft(draft, id, bp);
     setDraft({ ...draft });
   };
 
@@ -99,6 +101,7 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
     update({ strategy });
     onDone({ ...setup, [mySide]: mine, [enemySide]: theirs } as Setup);
   };
+  const advice = useMemo(() => (done ? adviseStrategy(order ?? myPicks, enemyPicks, my.team.familiarity, drafterSkill(my.players, my.team.drafterId), setup.seed) : []), [done, order]);
   const swap = (i: number, j: number) => { if (!order) return; const o = [...order]; [o[i], o[j]] = [o[j], o[i]]; setOrder(o); };
 
   return (
@@ -133,31 +136,19 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
             <div className="panel">
               <div className="row" style={{ marginBottom: 8 }}>
                 <input className="search" placeholder="Search hero" value={q} onChange={(e) => setQ(e.target.value)} />
-                <span className="note">Gold border = coach suggestion. Hover a hero for details.</span>
+                <span className="note">Click a hero to see details, then pick or ban it. Gold border = coach suggestion.</span>
               </div>
-              {pendingHero && (
-                <div className="panel" style={{ background: 'var(--panel-2)' }}>
-                  <div className="row"><strong>{heroById(pendingHero).name}</strong> — play as:
-                    {openPos.filter((p) => heroById(pendingHero).pos[p - 1] > 0).map((p) => <button key={p} className="btn small" onClick={() => confirmPick(p)}>Pos {p} ({heroById(pendingHero).pos[p - 1]}/10)</button>)}
-                    {openPos.filter((p) => heroById(pendingHero).pos[p - 1] > 0).length === 0 && <span className="warn">Doesn't fit any open position, but you can still take it:</span>}
-                    {openPos.filter((p) => heroById(pendingHero).pos[p - 1] === 0).map((p) => <button key={p} className="btn small" onClick={() => confirmPick(p)}>Pos {p} (off-role)</button>)}
-                    <button className="btn small" onClick={() => setPendingHero(null)}>Cancel</button>
-                  </div>
-                </div>
-              )}
               {ATTR_GROUPS.map((g) => (
                 <div key={g.id} style={{ marginBottom: 10 }}>
                   <div className="nav-title" style={{ padding: '4px 0' }}>{g.name.toUpperCase()}</div>
                   <div className="hero-grid">
                     {filtered.filter((h) => h.attr === g.id).map((h) => {
                       const isTaken = used.has(h.id);
-                      const comfortBest = Math.max(...my.players.map((p, i) => (h.pos[i] ? p.comfort[h.id] ?? 0 : 0)));
-                      const m = META_STRENGTH[h.id] ?? 0;
                       return (
-                        <button key={h.id} disabled={isTaken || !myTurn} className={`hero-card ${isTaken ? 'taken' : ''} ${suggestIds.has(h.id) ? 'suggest' : ''}`}
-                          onClick={() => choose(h.id)} title={`${h.name}\nPositions: ${h.pos.map((v, i) => (v ? `P${i + 1}:${v}` : '')).filter(Boolean).join(' ')}\nTraits: ${h.traits.join(', ')} · peak ${h.scaling}\nBest comfort on your team: ${comfortLabel(comfortBest)}`}>
-                          <div style={{ fontWeight: 600 }}>{h.name}</div>
-                          <div className="meta">{h.pos.map((v, i) => (v >= 6 ? i + 1 : '')).join('')} · {h.scaling}{m > 0.05 ? ' · meta' : m < -0.05 ? ' · weak' : ''}{comfortBest >= 76 ? ' · ★' : ''}</div>
+                        <button key={h.id} disabled={isTaken} className={`hero-card ${isTaken ? 'taken' : ''} ${myTurn && suggestIds.has(h.id) ? 'suggest' : ''}`}
+                          onClick={() => setViewing(h.id)}>
+                          <HeroPortrait hero={h} size={30} />
+                          <span className="hc-name">{h.name}</span>
                         </button>
                       );
                     })}
@@ -170,13 +161,13 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
                 <h2>Coach suggestions {cur.kind === 'ban' ? '(ban)' : '(pick)'}</h2>
                 {myTurn ? suggestions.map((s) => (
                   <div key={s.h.id} className="row" style={{ marginBottom: 4 }}>
-                    <button className="btn small" onClick={() => choose(s.h.id)}>{s.h.name}</button>
-                    <span className="muted small">{s.pos ? `Pos ${s.pos} ${POS_NAMES[s.pos]}` : 'their best option'}</span>
+                    <button className="btn small" onClick={() => setViewing(s.h.id)}>{s.h.name}</button>
+                    <span className="muted small">{cur.kind === 'ban' ? 'their best option' : comfortLabel(Math.max(...my.players.map((p) => p.comfort[s.h.id] ?? 0))) + ' on your team'}</span>
                   </div>
                 )) : <span className="muted">Waiting for {them.team.short}.</span>}
               </div>
-              <DraftReportPanel title={`${my.team.short} (you)`} heroes={myPicks} report={reportMine} />
-              <DraftReportPanel title={them.team.short} heroes={enemyPicks} report={reportThem} />
+              <DraftReportPanel title={`${my.team.short} (you)`} heroes={myPicks} report={reportMine} onView={setViewing} />
+              <DraftReportPanel title={them.team.short} heroes={enemyPicks} report={reportThem} onView={setViewing} />
               {counters.length > 0 && <div className="panel"><h2>Counters</h2>{counters.slice(0, 8).map((c, i) => <div key={i} className="small">{c}</div>)}</div>}
             </div>
           </div>
@@ -191,7 +182,7 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
                   return (
                     <tr key={h.id}>
                       <td className="muted">Pos {i + 1}</td><td><strong>{p.tag}</strong></td><td>{h.name}</td>
-                      <td className="small" style={{ color: h.pos[i] >= 7 ? 'var(--good)' : h.pos[i] >= 5 ? 'var(--mid)' : 'var(--bad)' }}>fit {h.pos[i] || 0}/10</td>
+                      <td className="small" style={{ color: h.pos[i] >= 8 ? 'var(--good)' : h.pos[i] >= 5 ? 'var(--mid)' : 'var(--bad)' }}>{h.pos[i] >= 8 ? 'Main role' : h.pos[i] >= 5 ? 'Flex' : h.pos[i] > 0 ? 'Unusual' : 'Off-role'}</td>
                       <td className="small">{comfortLabel(c)}</td>
                       <td>{i > 0 && <button className="btn small" onClick={() => swap(i, i - 1)}>↑</button>}{i < 4 && <button className="btn small" onClick={() => swap(i, i + 1)}>↓</button>}</td>
                     </tr>
@@ -204,24 +195,43 @@ export function DraftScreen({ gs, setup, update, onDone, onCancel }: Props) {
               <div className="row" style={{ marginTop: 14 }}><button className="btn primary" onClick={startMatch}>Start match</button></div>
             </div>
             <div className="panel">
-              <h2>Final strategy (last chance to change)</h2>
+              <h2>Final team talk</h2>
+              <p className="muted small" style={{ marginTop: 0 }}>Your coach's read on both drafts, your team's familiarity and the matchup. Apply a suggestion or set the plan yourself.</p>
+              {advice.slice(0, 3).map((a, i) => (
+                <div key={a.style} className={`coach-pick ${i === 0 ? 'top' : ''}`}>
+                  <div className="row"><strong>{i === 0 ? 'Coach recommends: ' : ''}{PLAYSTYLE_BY_ID[a.style].name}</strong><div className="spacer" />
+                    {strategy.playstyle === a.style ? <span className="good">Selected</span> : <button className="btn small" onClick={() => setStrategy({ ...strategy, playstyle: a.style })}>Use this</button>}</div>
+                  <div className="small muted">{a.reasons.join(', ')}.</div>
+                </div>
+              ))}
+              <h2 style={{ marginTop: 14 }}>Strategy and toggles</h2>
               <StrategyEditor strategy={strategy} onChange={setStrategy} familiarity={my.team.familiarity} />
-              <DraftReportPanel title="Draft check" heroes={order} report={evaluateDraft(order, strategy.playstyle)} />
+              <DraftReportPanel title="Draft check" heroes={order} report={evaluateDraft(order, strategy.playstyle)} onView={setViewing} />
             </div>
           </div>
         )}
       </div>
+      {viewing && (
+        <HeroDetail hero={heroById(viewing)} players={my.players} onClose={() => setViewing(null)}
+          action={myTurn && !used.has(viewing) ? { label: cur.kind === 'ban' ? 'Ban hero' : 'Pick hero', onClick: () => choose(viewing) } : undefined} />
+      )}
     </>
   );
 }
 
-function DraftReportPanel({ title, heroes, report }: { title: string; heroes: HeroDef[]; report: ReturnType<typeof evaluateDraft> }) {
+function DraftReportPanel({ title, heroes, report, onView }: { title: string; heroes: HeroDef[]; report: ReturnType<typeof evaluateDraft>; onView?: (id: string) => void }) {
   return (
     <div className="panel">
       <h2>{title}</h2>
-      <div className="row small">{heroes.map((h) => <span key={h.id} className="tag">{h.name}</span>)}</div>
+      {heroes.length === 0 && <span className="muted small">No heroes yet.</span>}
+      {heroes.map((h) => (
+        <div key={h.id} className="team-hero">
+          <button className="btn" style={{ padding: 0, border: 0 }} onClick={() => onView?.(h.id)}><HeroPortrait hero={h} size={36} /></button>
+          <div><div style={{ fontWeight: 600 }}>{h.name}</div><div className="small"><TraitTags hero={h} /></div></div>
+        </div>
+      ))}
       {heroes.length > 0 && (
-        <div className="kv small" style={{ marginTop: 6 }}>
+        <div className="kv small" style={{ marginTop: 8 }}>
           <span className="muted">Viability</span><span>{Math.round(report.viability)}/100</span>
           <span className="muted">Synergy</span><span><div className="bar" style={{ width: 140 }}><div style={{ width: `${Math.min(100, report.synergy * 60)}%` }} /></div></span>
           <span className="muted">Strategy fit</span><span><div className="bar" style={{ width: 140 }}><div style={{ width: `${report.fit * 100}%` }} /></div></span>

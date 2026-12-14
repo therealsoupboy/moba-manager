@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import { META_STRENGTH, PATCH } from '../../data/meta';
 import type { HeroDef } from '../../engine/types';
 import { SCALING_NAMES, TRAIT_NAMES } from '../common';
+import { HeroDetail, HeroPortrait } from '../heroUi';
 
 export function HeroesScreen({ heroes }: { heroes: HeroDef[] }) {
   const [q, setQ] = useState('');
+  const [viewing, setViewing] = useState<HeroDef | null>(null);
   const [pos, setPos] = useState(0);
   const [sort, setSort] = useState<'name' | 'meta' | 'pos'>('meta');
   const list = useMemo(() => heroes
@@ -27,13 +29,13 @@ export function HeroesScreen({ heroes }: { heroes: HeroDef[] }) {
               {list.map((h) => {
                 const m = META_STRENGTH[h.id] ?? 0;
                 return (
-                  <tr key={h.id}>
-                    <td><strong>{h.name}</strong></td><td className="muted">{h.attr.toUpperCase()}</td>
+                  <tr key={h.id} className="click" onClick={() => setViewing(h)}>
+                    <td><div className="row" style={{ gap: 8 }}><HeroPortrait hero={h} size={24} /><strong>{h.name}</strong></div></td><td className="muted">{h.attr.toUpperCase()}</td>
                     {h.pos.map((v, i) => <td key={i} style={{ color: v >= 9 ? 'var(--good)' : v >= 7 ? 'var(--ok)' : v >= 5 ? 'var(--mid)' : v ? 'var(--bad)' : '#3a4658' }}>{v || '·'}</td>)}
                     <td>{'●'.repeat(h.diff)}<span style={{ color: '#3a4658' }}>{'●'.repeat(5 - h.diff)}</span></td>
                     <td>{SCALING_NAMES[h.scaling]}</td>
                     <td style={{ color: m > 0 ? 'var(--good)' : m < 0 ? 'var(--bad)' : 'var(--muted)' }}>{m > 0 ? '+' : ''}{Math.round(m * 100)}%</td>
-                    <td className="small">{h.traits.map((t) => <span key={t} className="tag" title={TRAIT_NAMES[t]}>{t}</span>)}</td>
+                    <td className="small">{h.traits.map((t) => <span key={t} className="tag">{TRAIT_NAMES[t]}</span>)}</td>
                   </tr>
                 );
               })}
@@ -41,6 +43,7 @@ export function HeroesScreen({ heroes }: { heroes: HeroDef[] }) {
           </table>
         </div>
       </div>
+      {viewing && <HeroDetail hero={viewing} onClose={() => setViewing(null)} />}
     </>
   );
 }

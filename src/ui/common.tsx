@@ -16,9 +16,13 @@ export function Attr({ v }: { v: number }) {
 }
 
 export function Stars({ value }: { value: number }) {
-  // value 0-200 CA -> 0.5..5 stars
-  const s = Math.max(0.5, Math.min(5, Math.round((value / 200) * 10 * 2) / 4));
-  return <span title={`Current ability ${value}`} style={{ color: '#e0b84a' }}>{'★'.repeat(Math.floor(s))}{s % 1 ? '½' : ''}</span>;
+  // CA 0-200 -> 0.5..5 stars in half-star steps, drawn FM-style (gold over grey).
+  const s = Math.max(0.5, Math.min(5, Math.round((value / 200) * 10) / 2));
+  return (
+    <span className="stars" title={`${s} stars`} aria-label={`${s} out of 5 stars`}>
+      ★★★★★<span className="on" style={{ width: `${(s / 5) * 100}%` }}>★★★★★</span>
+    </span>
+  );
 }
 
 export function comfortLabel(c: number) {
